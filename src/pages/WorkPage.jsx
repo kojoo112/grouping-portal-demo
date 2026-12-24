@@ -4,8 +4,9 @@ import { publicTextFor, resultsFor } from '../data/flow.js'
 import { assigneeOf, byDue, canAct, isBlocked, isManager, stageOf, stalledDays, statusOf, visibleWorks } from '../domain.js'
 import { useStore } from '../store.jsx'
 import { Answer, BOX, Logs, Original, Status, Thread } from '../ui/Card.jsx'
+import { CardFields, EditableTitle, Row as Prop, useCardEdit } from '../ui/CardFields.jsx'
 import Flat from '../ui/Flat.jsx'
-import { ConfirmDelete, Due, Field, MiniRelay, Option, Reassign, Select } from '../ui/parts.jsx'
+import { ConfirmDelete, Due, Field, MiniRelay, Option, Select } from '../ui/parts.jsx'
 import NewWork from './NewWork.jsx'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -80,21 +81,21 @@ function Detail({ work: w, brand }) {
   const navigate = useNavigate()
   const unread = notis.some((n) => n.to === me.id && n.workId === w.id && !n.read)
   useEffect(() => { if (unread) readNotis(w.id) }, [unread, w.id, readNotis])
-  const [editing, setEditing] = useState(false)
+  const edit = useCardEdit(w)
   const [asking, setAsking] = useState(false)
   const product = brand.products.find((p) => p.id === w.productId)
   const manager = isManager(me)
   const who = assigneeOf(state, w)
   const showQc = product?.qc.length > 0 && w.stages.some((s) => s.dept === '검품')
   const act = canAct(state, me, w)
+  const editable = !w.done && (manager || act)
   const stuck = stalledDays(w)
   return (
     <section className="min-w-0 max-w-[1120px] px-4 pt-[18px] pb-[60px] md:px-7 md:pt-[30px] md:pb-[70px] xl:px-11" aria-label="업무 상세">
       <Link to="/work" className="mb-4 inline-block text-muted-foreground md:hidden">목록으로</Link>
       <header>
-        <p className="flex flex-wrap items-center gap-3.5 text-muted-foreground"><Status work={w} /><b className="font-bold text-foreground">{w.channel || '채널 없음'}</b><Link to={`/brands/${brand.id}`}>{brand.name}</Link><span>{w.type}</span>
-          {(manager || act) && !w.done && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => setEditing(true)}>내용 수정</Button>}</p>
-        <h2 className="mt-1.5 text-[23px] font-extrabold tracking-tight text-balance md:text-[28px]">{w.title}</h2>
+        <p className="flex flex-wrap items-center gap-3.5 text-muted-foreground"><Status work={w} /><b className="font-bold text-foreground">{w.channel || '채널 없음'}</b><Link to={`/brands/${brand.id}`}>{brand.name}</Link><span>{w.type}</span></p>
+        <EditableTitle as="h2" className="mt-1.5 text-[23px] font-extrabold tracking-tight md:text-[28px]" value={w.title} editable={editable} onSave={(title) => edit.save({ title })} />
       </header>
       <ol className="mt-[22px] mb-[26px] flex md:mt-[30px] md:mb-9" aria-label="진행 단계">
         {w.stages.map((s, i) => {
@@ -112,7 +113,7 @@ function Detail({ work: w, brand }) {
       <div className="grid items-start gap-[34px] xl:grid-cols-[minmax(0,1fr)_232px] xl:gap-12">
         <div>
           {w.done && w.result && <p className="mb-[34px] rounded-md bg-muted px-[22px] py-4">처리 결과 <b className="ml-2">{w.result}</b></p>}
-          <Original work={w} />
+          <Original work={w} onSave={editable ? edit.save : undefined} />
           {!w.done && (act ? (w.ask || w.wait ? <Answer work={w} /> : <Act work={w} who={who} />) : (
             <div className="mb-[34px] grid gap-1.5 rounded-md bg-muted px-[22px] py-5"><h3 className="text-base font-bold">{who ? `${who.name} 님이 처리할 차례입니다` : '담당자가 정해지지 않았습니다'}</h3>
               <p className="text-foreground/75">{w.ask ? `업체 답변을 기다리고 있습니다. ${w.ask.q}` : w.wait ? '소비자 답변을 기다리고 있습니다.' : who ? `‘${stageOf(w).label}’ 단계${stuck >= 2 ? `가 ${stuck}일째 멈춰 있습니다.` : '를 진행하고 있습니다.'}` : '관리자가 담당자를 지정하면 업무가 이어집니다.'}</p></div>
@@ -121,20 +122,16 @@ function Detail({ work: w, brand }) {
           <Logs work={w} showMemo />
         </div>
         <aside className="max-w-[420px] xl:max-w-none">
-          {product && <figure><div className="w-[150px] xl:w-full"><Flat product={product} /></div><figcaption className="mt-2.5"><strong className="block">{product.name}</strong><span className="block text-sm text-muted-foreground">{w.option || product.options}</span></figcaption></figure>}
+          <div>
+            <CardFields card={edit.card} brand={brand} func={edit.func} onChange={edit.save} editable={editable} typeLocked={edit.typeLocked} />
+            <Prop label="요청자"><span className="px-2">{state.clients.find((c) => c.id === w.requesterId)?.name ?? '그루핑 등록'}</span></Prop>
+          </div>
+          {product && <figure className="mt-6"><div className="w-[150px] xl:w-full"><Flat product={product} /></div><figcaption className="mt-2.5"><strong className="block">{product.name}</strong><span className="block text-sm text-muted-foreground">{w.option || product.options}</span></figcaption></figure>}
           {showQc && <div className="mt-5"><h3 className="text-sm font-bold">검품 기준</h3><ul>{product.qc.map((q) => <li key={q} className="border-b py-1.5 text-sm">{q}</li>)}</ul></div>}
-          <dl className="mt-5 text-sm [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&>div]:py-1 [&_dt]:text-muted-foreground">
-            <div><dt>기한</dt><dd><Due work={w} /></dd></div>
-            <div><dt>업체 담당</dt><dd>{brand.contact}</dd></div>
-            {w.requesterId && <div><dt>요청한 사람</dt><dd>{state.clients.find((c) => c.id === w.requesterId)?.name}</dd></div>}
-            {!w.done && !manager && <div><dt>지금 담당</dt><dd>{who?.name ?? '없음'}</dd></div>}
-          </dl>
-          {manager && !w.done && <Field label="지금 단계 담당자" className="mt-3.5"><Reassign work={w} /></Field>}
           {manager && <div className="mt-[18px]"><ConfirmDelete open={asking} setOpen={setAsking} message="진행 기록도 함께 삭제됩니다. 이 업무를 삭제할까요?" label="업무 삭제"
             onConfirm={() => { updateWithUndo('업무를 삭제했습니다.', (s) => { s.works = s.works.filter((x) => x.id !== w.id); s.handovers.forEach((h) => { h.workIds = h.workIds.filter((x) => x !== w.id) }) }); navigate('/work') }} /></div>}
         </aside>
       </div>
-      {editing && <NewWork work={w} onClose={() => setEditing(false)} />}
     </section>
   )
 }
@@ -166,13 +163,14 @@ function Act({ work: w, who }) {
   const [result, setResult] = useState('')
   const value = text ?? publicTextFor(stage)
   const mine = who?.id === me.id
-  const nextWho = next && assigneeOf(state, { ...w, step: w.step + 1 })
-  const target = !next ? '' : nextWho ? (nextWho.id === who?.id ? '다음 단계로' : `${nextWho.name} 님에게 넘기기`) : `${next.dept} 단계로 넘기기`
+  const nextWho = next && assigneeOf(state, { ...w, step: w.step + 1, override: who ? w.override : { ...w.override, [stage.dept]: me.id } })
+  const target = !next ? '' : nextWho ? (nextWho.id === (who?.id ?? me.id) ? '다음 단계로' : `${nextWho.name} 님에게 넘기기`) : `${next.dept} 단계로 넘기기`
 
   const submit = (e) => {
     e.preventDefault()
     updateWithUndo(!next ? '업무를 완료했습니다.' : nextWho ? `${nextWho.name} 님의 ‘${next.label}’ 단계로 넘겼습니다.` : `넘겼습니다. ${next.dept} 담당자를 지정해 주세요.`, (s) => {
       const t = s.works.find((x) => x.id === w.id)
+      if (!who) t.override = { ...t.override, [stage.dept]: me.id }
       t.logs.push({ at: new Date().toISOString(), who: me.name, dept: stage.dept, stage: stage.label, text: value.trim(), memo: memo.trim() })
       if (next) t.step += 1
       else Object.assign(t, { done: true, result })
@@ -204,7 +202,8 @@ function Act({ work: w, who }) {
   return (
     <form className={BOX} onSubmit={submit}>
       <h3 className="text-base font-bold">{mine ? '내 차례' : who ? `${who.name} 님 차례` : '담당자 없음'}: {stage.label}</h3>
-      {!mine && <p className="text-muted-foreground">관리자 권한으로 대신 처리할 수 있습니다. 기록에는 {me.name} 님 이름이 남습니다.</p>}
+      {!who && <p className="text-muted-foreground">처리하면 {me.name} 님이 담당자가 됩니다. 다른 사람에게 맡기려면 담당자를 골라 주세요.</p>}
+      {who && !mine && <p className="text-muted-foreground">관리자 권한으로 대신 처리할 수 있습니다. 기록에는 {me.name} 님 이름이 남습니다.</p>}
       {!next && <Field label="처리 결과"><Select value={result} required onChange={setResult} placeholder="결과를 골라 주세요">{resultsFor(w.type).map((r) => <Option key={r}>{r}</Option>)}</Select></Field>}
       <Field label="처리 내용" hint="고객사도 봅니다"><Textarea required rows="2" value={value} onChange={(e) => setText(e.target.value)} /></Field>
       <Field label="내부 메모" hint="그루핑 직원만 봅니다"><Textarea rows="2" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="다음 담당자가 알아야 할 내용" /></Field>

@@ -84,7 +84,7 @@ export function makeSeed() {
 
   const say = (id, when, side, byId, who, text) => ({ id, at: when, side, byId, who, text, files: [] })
   const clients = [
-    { id: 'c1', brandId: 'b1', name: '최서연', title: '실장', role: 'manager' },
+    { id: 'c1', brandId: 'b1', name: '최서연', title: '실장', role: 'manager', phone: '010-0000-1001', email: 'seoyeon@example.com' },
     { id: 'c2', brandId: 'b1', name: '한소미', title: '대리', role: 'member' },
     { id: 'c3', brandId: 'b2', name: '윤지호', title: '대표', role: 'manager' },
     { id: 'c4', brandId: 'b3', name: '한도윤', title: '팀장', role: 'manager' },

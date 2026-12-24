@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { addDays, isLate, mondayOf, today, toISO, uid } from '../domain.js'
 import { useStore } from '../store.jsx'
+import DatePicker from './DatePicker.jsx'
 import Dialog from './Dialog.jsx'
 import { ConfirmDelete, Field, Option, Select } from './parts.jsx'
 import { Button } from '@/components/ui/button'
@@ -319,8 +320,8 @@ function TimeFields({ form, set, dates = true }) {
       <Label className="w-fit text-sm font-medium"><Checkbox checked={form.allDay} onCheckedChange={(c) => set({ allDay: c === true })} />종일</Label>
       {dates ? (
         <div className="grid gap-2">
-          <div className="flex items-center gap-2"><span className="w-8 shrink-0 text-sm text-muted-foreground">시작</span><Input type="date" required value={form.date} onChange={(e) => setStart(e.target.value)} />{!form.allDay && time('startTime')}</div>
-          <div className="flex items-center gap-2"><span className="w-8 shrink-0 text-sm text-muted-foreground">종료</span><Input type="date" required min={form.date} value={form.end} onChange={(e) => set({ end: e.target.value })} />{!form.allDay && time('endTime')}</div>
+          <div className="flex items-center gap-2"><span className="w-8 shrink-0 text-sm text-muted-foreground">시작</span><DatePicker aria-label="시작 날짜" value={form.date} onChange={setStart} />{!form.allDay && time('startTime')}</div>
+          <div className="flex items-center gap-2"><span className="w-8 shrink-0 text-sm text-muted-foreground">종료</span><DatePicker aria-label="종료 날짜" min={form.date} value={form.end} onChange={(end) => set({ end })} />{!form.allDay && time('endTime')}</div>
         </div>
       ) : !form.allDay && (
         <div className="flex items-center gap-2">{time('startTime')}<span className="text-muted-foreground">–</span>{time('endTime')}</div>

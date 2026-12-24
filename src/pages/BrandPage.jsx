@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { CHANNELS, funcsFor, hasCx, hasLogistics } from '../data/flow.js'
-import { isManager, ownsBrand, uid, visibleBrands, visibleNotices } from '../domain.js'
+import { ownsBrand, uid, visibleBrands, visibleNotices } from '../domain.js'
 import { useStore } from '../store.jsx'
-import { won } from '../ui/format.js'
-import Flat from '../ui/Flat.jsx'
+import BrandLogo from '../ui/BrandLogo.jsx'
+import ProductGrid from '../ui/ProductGrid.jsx'
 import { PersonSelect } from '../ui/parts.jsx'
 import BrandPanel from './BrandPanel.jsx'
 import ProductPanel from './ProductPanel.jsx'
@@ -25,7 +25,6 @@ export default function BrandPage() {
   const brand = visibleBrands(state, me).find((b) => b.id === id)
   if (!brand) return <Navigate to="/brands" replace />
 
-  const manager = isManager(me)
   const editable = ownsBrand(me, brand)
   const open = state.works.filter((w) => w.brandId === brand.id && !w.done).length
   const notices = visibleNotices(state, me).filter((n) => n.brandId === brand.id)
@@ -34,19 +33,19 @@ export default function BrandPage() {
     <main className="mx-auto w-full max-w-[1280px] px-4 pt-6 pb-16 md:px-11 md:pt-8 md:pb-20" key={brand.id}>
       <Link to="/brands" className="text-sm text-muted-foreground hover:text-foreground hover:underline">업체 목록</Link>
       <div className="mt-1 flex flex-wrap items-start justify-between gap-x-12 gap-y-6">
-        <div className="mr-auto"><h1 className="text-3xl font-extrabold tracking-tight md:text-[34px]">{brand.name}</h1><p className="font-semibold text-foreground/75">{brand.service}</p></div>
+        <div className="mr-auto flex items-center gap-4"><BrandLogo brand={brand} className="size-16 text-2xl" /><div><h1 className="text-3xl font-extrabold tracking-tight md:text-[34px]">{brand.name}</h1><p className="font-semibold text-foreground/75">{brand.service}</p></div></div>
         <dl className="flex flex-wrap gap-x-8 gap-y-3.5">
           <div><dt className="text-[13px] text-muted-foreground">상품군</dt><dd className="font-semibold">{brand.category}</dd></div>
           <div><dt className="text-[13px] text-muted-foreground">업체 담당</dt><dd className="font-semibold">{brand.contact || '미입력'}<br />{brand.phone}</dd></div>
           {hasLogistics(brand.service) && <div><dt className="text-[13px] text-muted-foreground">센터</dt><dd className="font-semibold">{brand.center || '미정'}</dd></div>}
           <div><dt className="text-[13px] text-muted-foreground">진행 중 업무</dt><dd className="font-semibold"><Link to="/work" state={{ query: brand.name }} className="underline underline-offset-2 hover:text-brand-strong">{open}건</Link></dd></div>
         </dl>
-        {manager && <Button variant="outline" size="lg" onClick={() => setEditing(true)}>업체 정보 수정</Button>}
+        {editable && <Button variant="outline" size="lg" onClick={() => setEditing(true)}>업체 정보 수정</Button>}
       </div>
       <div className="mt-7 mb-11 flex flex-wrap gap-x-10 gap-y-3.5 border-y py-4">
         {funcsFor(brand.service).map((f) => {
           const p = state.people.find((x) => x.id === brand.owners[f])
-          return <div key={f} className="flex items-center gap-3"><span className="whitespace-nowrap text-muted-foreground">{f} 담당</span>{manager ? <PersonSelect func={f} label={`${brand.name} ${f} 담당자`} value={brand.owners[f]} onChange={(pid) => assign(f, pid)} empty="지정 필요" className="w-40 [&_select]:font-semibold" /> : <b className={cn(!p && 'font-bold text-brand-strong')}>{p?.name ?? '지정 필요'}</b>}</div>
+          return <div key={f} className="flex items-center gap-3"><span className="whitespace-nowrap text-muted-foreground">{f} 담당</span>{editable ? <PersonSelect func={f} label={`${brand.name} ${f} 담당자`} value={brand.owners[f]} onChange={(pid) => assign(f, pid)} empty="지정 필요" className="w-40 [&_select]:font-semibold" /> : <b className={cn(!p && 'font-bold text-brand-strong')}>{p?.name ?? '지정 필요'}</b>}</div>
         })}
       </div>
       {notices.length > 0 && <section className={SECTION}><div className={HEAD}><h2 className={H2}>이 업체 공지</h2></div><ul>{notices.slice(0, 3).map((n) => <li key={n.id} className="flex flex-wrap items-baseline gap-3 border-t py-2.5 last:border-b md:flex-nowrap"><Link to="/notices" state={{ open: n.id }} className="hover:underline">{n.title}</Link><time className="ml-auto text-[13px] whitespace-nowrap text-muted-foreground">{Number(n.at.slice(5, 7))}.{Number(n.at.slice(8, 10))}</time></li>)}</ul></section>}
@@ -156,15 +155,7 @@ function Products({ brand, editable }) {
   return (
     <section className={SECTION}>
       <div className={HEAD}><h2 className={H2}>상품 <span className="text-brand-strong">{brand.products.length}</span></h2>{editable && <Button variant="outline" size="lg" className="ml-auto" onClick={() => setEditing({})}>상품 등록</Button>}</div>
-      <ul className="grid grid-cols-2 gap-x-5 gap-y-7 md:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
-        {brand.products.map((p) => (
-          <li key={p.id}><button disabled={!editable} onClick={() => setEditing(p)} className="group/product block w-full rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 enabled:cursor-pointer">
-            <Flat product={p} />
-            <strong className="mt-2.5 block group-hover/product:underline">{p.name}</strong><span className="block">{won(p.price)}</span><small className="block text-sm text-muted-foreground">{p.options}</small>
-            {hasLogistics(brand.service) && <small className="block text-sm text-muted-foreground">검품 기준 {p.qc.length}개</small>}
-          </button></li>
-        ))}
-      </ul>
+      <ProductGrid brand={brand} editable={editable} onPick={setEditing} />
       {!brand.products.length && <p className="py-5 text-muted-foreground">등록된 상품이 없습니다.</p>}
       {editing && <ProductPanel brand={brand} product={editing} onClose={() => setEditing(null)} />}
     </section>

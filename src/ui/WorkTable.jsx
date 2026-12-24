@@ -37,7 +37,7 @@ export default function WorkTable({ works }) {
               </TableCell>
               <TableCell className={`py-3 whitespace-normal ${small}`}>{w.channel || '-'}</TableCell>
               <TableCell className={`py-3 ${small}`}>{w.type}</TableCell>
-              <TableCell className={`py-3 ${small}`}>{assigneeOf(state, w)?.name ?? '미정'}</TableCell>
+              <TableCell className={`py-3 ${small}`}>{assigneeOf(state, w)?.name ?? '미선택'}</TableCell>
               <TableCell className="py-3 text-muted-foreground max-md:hidden">{timeLabel(w.createdAt)}</TableCell>
               <TableCell className={`py-3 whitespace-normal ${small}`}>{w.done ? w.result || '완료' : <Due work={w} />}</TableCell>
             </TableRow>

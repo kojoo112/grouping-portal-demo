@@ -3,7 +3,7 @@ import { assigneeOf, clientWorks } from '../../domain.js'
 import { useStore } from '../../store.jsx'
 import { Option, Select } from '../../ui/parts.jsx'
 import WorkTable, { ExportButton } from '../../ui/WorkTable.jsx'
-import RequestForm from './RequestForm.jsx'
+import NewWork from '../NewWork.jsx'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -36,7 +36,7 @@ export default function RequestList() {
       </div>
       <WorkTable works={list} />
       {!list.length && <p className="py-5 text-muted-foreground">{query || owner ? '조건에 맞는 요청이 없습니다.' : '요청이 없습니다.'}</p>}
-      {adding && <RequestForm onClose={() => setAdding(false)} />}
+      {adding && <NewWork onClose={() => setAdding(false)} />}
     </main>
   )
 }

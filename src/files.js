@@ -52,3 +52,24 @@ export function downloadCsv(name, rows) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+// 브라우저 저장 공간이 작아 사진을 줄여서 보관한다. clear면 투명 배경을 살려 PNG로 만든다(로고용).
+export async function shrinkImage(file, { max = 640, clear = false } = {}) {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    const [w, h] = [img.naturalWidth || max, img.naturalHeight || max] // 크기가 적혀 있지 않은 SVG
+    const scale = Math.min(1, max / Math.max(w, h))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(w * scale))
+    canvas.height = Math.max(1, Math.round(h * scale))
+    const g = canvas.getContext('2d')
+    if (!clear) { g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height) }
+    g.drawImage(img, 0, 0, canvas.width, canvas.height)
+    return clear ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.8)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}

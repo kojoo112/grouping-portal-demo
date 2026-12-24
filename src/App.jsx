@@ -16,6 +16,8 @@ import WorkTablePage from './pages/WorkTablePage.jsx'
 import StatsPage from './pages/StatsPage.jsx'
 import RequestList from './pages/client/RequestList.jsx'
 import RequestPage from './pages/client/RequestPage.jsx'
+import ProductsPage from './pages/client/ProductsPage.jsx'
+import ProfilePage from './pages/client/ProfilePage.jsx'
 import Bell from './ui/Bell.jsx'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -24,14 +26,17 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 const logo = `${import.meta.env.BASE_URL}logo.png`
 
 export default function App() {
-  const { me, side } = useStore()
+  const { me, side, client, brands } = useStore()
   if (side === 'client') {
+    if (!brands.some((b) => b.id === client.brandId)) return <p className="grid min-h-dvh place-items-center px-6 text-center text-muted-foreground">등록된 업체 정보가 없습니다. 그루핑 담당자에게 문의해 주세요.</p>
     return (
       <div className="flex min-h-dvh flex-col">
         <ClientHeader />
         <Routes>
           <Route path="/client" element={<RequestList />} />
           <Route path="/client/stats" element={<StatsPage />} />
+          <Route path="/client/products" element={<ProductsPage />} />
+          <Route path="/client/me" element={<ProfilePage />} />
           <Route path="/client/:id" element={<RequestPage />} />
           <Route path="*" element={<Navigate to="/client" replace />} />
         </Routes>
@@ -83,7 +88,7 @@ function StaffHeader() {
 function ClientHeader() {
   const { state, client, brands } = useStore()
   const asks = clientWorks(state, client).filter((w) => w.ask && !w.done).length
-  const items = [['/client', '요청', <Count key="c" n={asks} label={`답변할 요청 ${asks}건`} />], ['/client/stats', '처리 현황']]
+  const items = [['/client', '요청', <Count key="c" n={asks} label={`답변할 요청 ${asks}건`} />], ['/client/products', '판매 상품'], ['/client/stats', '처리 현황'], ['/client/me', '내 정보']]
   return <Header items={items} tag={brands.find((b) => b.id === client.brandId)?.name} name={client.name} title={CLIENT_ROLES[client.role]} other={['/', '그루핑 화면']} />
 }
 

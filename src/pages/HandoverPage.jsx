@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { addDays, assigneeOf, isManager, openWorksOf, personFunc, stageOf, today, toISO, uid } from '../domain.js'
 import { useStore } from '../store.jsx'
+import DatePicker from '../ui/DatePicker.jsx'
 import Dialog from '../ui/Dialog.jsx'
 import { ConfirmDelete, Field, PersonSelect } from '../ui/parts.jsx'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -97,8 +97,8 @@ function Form({ handover, onClose }) {
           <PersonSelect func={personFunc(state, from)} label="받는 사람" exclude={from.id} value={form.toId} onChange={(toId) => set({ toId })} required empty="선택" />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="시작"><Input className="h-9" type="date" required min={handover ? undefined : today()} value={form.start} onChange={(e) => set({ start: e.target.value, end: form.end < e.target.value ? e.target.value : form.end })} /></Field>
-          <Field label="끝"><Input className="h-9" type="date" required min={form.start} value={form.end} onChange={(e) => set({ end: e.target.value })} /></Field>
+          <Field label="시작"><DatePicker aria-label="시작" min={handover ? undefined : today()} value={form.start} onChange={(start) => set({ start, end: form.end < start ? start : form.end })} /></Field>
+          <Field label="끝"><DatePicker aria-label="끝" min={form.start} value={form.end} onChange={(end) => set({ end })} /></Field>
         </div>
         <fieldset className="min-w-0">
           <legend className="mb-1.5 text-sm font-semibold">넘길 업무 <small className="ml-1.5 text-xs font-normal text-muted-foreground">지금 내 차례인 업무입니다</small></legend>

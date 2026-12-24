@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { hasLogistics } from '../data/flow.js'
+import { shrinkImage } from '../files.js'
 import { useStore } from '../store.jsx'
 import Dialog from '../ui/Dialog.jsx'
 import Flat from '../ui/Flat.jsx'
@@ -8,20 +9,6 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-
-// 브라우저 저장 공간이 작아 사진을 줄여서 보관한다
-async function shrink(file) {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
-  const g = canvas.getContext('2d')
-  g.fillStyle = '#fff'
-  g.fillRect(0, 0, canvas.width, canvas.height)
-  g.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  return canvas.toDataURL('image/jpeg', 0.8)
-}
 
 export default function ProductPanel({ brand, product, onClose }) {
   const { works, updateWithUndo } = useStore()
@@ -38,7 +25,7 @@ export default function ProductPanel({ brand, product, onClose }) {
     e.target.value = ''
     if (!file) return
     try {
-      const photo = await shrink(file)
+      const photo = await shrinkImage(file)
       setForm((f) => ({ ...f, photo }))
       setError('')
     } catch {

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { statusOf, uid } from '../domain.js'
 import { saveFiles } from '../files.js'
 import { useStore } from '../store.jsx'
+import { EditableBody } from './CardFields.jsx'
 import { AttachPicker, FileList, useAttach } from './Files.jsx'
 import { timeLabel } from './format.js'
 import { Field } from './parts.jsx'
@@ -26,14 +27,15 @@ export function Status({ work }) {
 
 const FAILED = '저장하지 못했습니다. 쓰신 내용은 그대로 있으니 다시 시도해 주세요.'
 
-export function Original({ work: w }) {
-  const { clients } = useStore()
-  if (!w.body && !w.files.length) return null
+// 고객사가 쓴 내용은 고객사만, 직원이 만든 카드의 내용은 직원만 고친다
+export function Original({ work: w, onSave }) {
+  const { clients, side } = useStore()
+  const editable = !w.done && !!onSave && (side === 'client') === !!w.requesterId
   const who = clients.find((c) => c.id === w.requesterId)
   return (
     <section className="mb-[34px]">
-      <h3 className="flex items-baseline gap-2.5 text-base font-bold">요청 내용<span className="text-sm font-normal text-muted-foreground">{who && `${who.name} ${who.title} · `}{timeLabel(w.createdAt)}</span></h3>
-      {w.body && <p className="mt-2 border-l-[3px] border-foreground pl-4 whitespace-pre-line">{w.body}</p>}
+      <h3 className="flex items-baseline gap-2.5 text-base font-bold">내용<span className="text-sm font-normal text-muted-foreground">{who && `${who.name} ${who.title} · `}{timeLabel(w.createdAt)}</span></h3>
+      <EditableBody value={w.body} editable={editable} onSave={(body) => onSave({ body })} />
       <FileList files={w.files} />
     </section>
   )

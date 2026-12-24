@@ -23,6 +23,7 @@ export function funcOf(s, deptId) {
 export const personFunc = (s, p) => funcOf(s, p.deptId)
 export const peopleIn = (s, func) => s.people.filter((p) => personFunc(s, p) === func)
 
+export const NOBODY = 'none' // 업체 담당자가 있어도 이 업무만 담당자 미선택으로 둔다
 export const stageOf = (w) => w.stages[w.step]
 export function assigneeOf(s, w) {
   const func = stageOf(w).dept
@@ -45,7 +46,13 @@ export const visibleNotices = (s, me) => {
   const ids = new Set(visibleBrands(s, me).map((b) => b.id))
   return s.notices.filter((n) => !n.brandId || ids.has(n.brandId)).toSorted((a, b) => b.at.localeCompare(a.at))
 }
-export const canAct = (s, me, w) => !w.done && (isManager(me) || assigneeOf(s, w)?.id === me.id)
+// 담당자가 미선택이면 그 단계의 업체 담당자가 처리하거나 담당자를 정할 수 있다
+export function canAct(s, me, w) {
+  if (w.done) return false
+  const who = assigneeOf(s, w)
+  return isManager(me) || (who ? who.id === me.id : s.brands.find((b) => b.id === w.brandId)?.owners[stageOf(w).dept] === me.id)
+}
+// 업체 정보·담당자·채널·상품을 고치고 업체를 지울 수 있는 사람: 관리자와 그 업체 담당자. 등록은 직원 누구나 한다.
 export const ownsBrand = (me, b) => isManager(me) || Object.values(b.owners).includes(me.id)
 
 export const isLate = (w) => !w.done && !!w.due && daysUntil(w.due) < 0
@@ -77,7 +84,7 @@ export const clientWorks = (s, client) => s.works.filter((w) => w.brandId === cl
 // 그루핑이 손대기 전까지만 고객사가 요청을 취소할 수 있다
 export const canCancel = (client, w) => w.brandId === client.brandId && w.requesterId === client.id && statusOf(w) === '접수'
 
-// 붙여넣은 글의 첫 줄로 제목을 만든다. 카카오톡 복사본 앞의 [이름] [오후 5:41]은 뺀다.
+// 붙여넣은 글의 첫 줄로 제목을 만든다. 메신저 복사본 앞의 [이름] [오후 5:41]은 뺀다.
 export function titleFrom(text) {
   const line = text.split('\n').map((l) => l.replace(/^\[[^\]]+\]\s*\[(오전|오후)\s*\d{1,2}:\d{2}\]\s*/, '').trim()).find(Boolean) ?? ''
   return line.length > 40 ? `${line.slice(0, 40)}…` : line
@@ -91,7 +98,8 @@ function clientAudience(s, w) {
 function staffAudience(s, w) {
   const who = assigneeOf(s, w)
   const func = stageOf(w).dept
-  const owners = who ? [who.id] : s.people.filter((p) => isManager(p) && personFunc(s, p) === func).map((p) => p.id)
+  // 담당자가 없으면 업체 담당자와 부서 관리자가 받아서 정한다
+  const owners = who ? [who.id] : [s.brands.find((b) => b.id === w.brandId)?.owners[func], ...s.people.filter((p) => isManager(p) && personFunc(s, p) === func).map((p) => p.id)]
   return [...owners, ...w.comments.filter((c) => c.side === 'staff').map((c) => c.byId)]
 }
 
@@ -105,12 +113,13 @@ export function addNotices(prev, next, actor) {
   }
   for (const w of next.works) {
     const old = prev.works.find((x) => x.id === w.id)
-    if (!old) { send(staffAudience(next, w), w, isClient(actor) ? '새 요청이 등록됐습니다.' : '새 업무를 맡았습니다.', true); continue }
+    if (!old) { send(staffAudience(next, w), w, !assigneeOf(next, w) ? '담당자를 정해 주세요. 새 업무가 등록됐습니다.' : isClient(actor) ? '새 요청이 등록됐습니다.' : '새 업무를 맡았습니다.', true); continue }
     const comment = w.comments.length > old.comments.length ? w.comments.at(-1) : null
     const said = comment && `${comment.who}: ${comment.text || '파일을 보냈습니다.'}`
     const who = assigneeOf(next, w)
     const before = assigneeOf(prev, old)
     const status = statusOf(w)
+    const rewritten = isClient(actor) && (w.title !== old.title || w.body !== old.body || w.due !== old.due || w.urgent !== old.urgent)
 
     // 고객사에 보내는 알림
     if (w.done && !old.done) send(clientAudience(next, w), w, `완료했습니다. ${w.result ?? ''}`.trim(), true)
@@ -120,7 +129,7 @@ export function addNotices(prev, next, actor) {
       const parts = []
       if (status !== statusOf(old)) parts.push(`상태: ${status}`)
       if (w.step !== old.step) parts.push(`진행: ${stageOf(w).label}`)
-      if (who?.id !== before?.id) parts.push(`담당자: ${who?.name ?? '미정'}`)
+      if (who?.id !== before?.id) parts.push(`담당자: ${who?.name ?? '미선택'}`)
       if (parts.length) send(clientAudience(next, w), w, parts.join(' · '), false)
     }
 
@@ -130,6 +139,7 @@ export function addNotices(prev, next, actor) {
     else if (comment?.side === 'client') send(staffAudience(next, w), w, said, true)
     else if (!w.done && who && (who.id !== before?.id || w.step !== old.step)) send([who.id], w, `내 차례입니다: ${stageOf(w).label}`, true)
     else if (comment?.side === 'staff') send(staffAudience(next, w), w, said, true)
+    else if (rewritten) send(staffAudience(next, w), w, '고객사가 카드 내용을 수정했습니다.', true)
   }
   next.notis = next.notis.slice(0, 200)
 }

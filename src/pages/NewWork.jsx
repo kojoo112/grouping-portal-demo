@@ -1,59 +1,73 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CHANNELS, stagesFor, TYPES } from '../data/flow.js'
-import { today, uid, visibleBrands } from '../domain.js'
+import { stagesFor } from '../data/flow.js'
+import { NOBODY, titleFrom, uid, visibleBrands } from '../domain.js'
+import { saveFiles } from '../files.js'
 import { useStore } from '../store.jsx'
+import { CardFields, Row } from '../ui/CardFields.jsx'
 import Dialog from '../ui/Dialog.jsx'
-import { BrandSelect, Field, Option, Select } from '../ui/parts.jsx'
+import { AttachPicker, useAttach } from '../ui/Files.jsx'
+import { BrandSelect } from '../ui/parts.jsx'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 
-// 업무 등록과 수정. 진행 순서가 바뀌면 기록이 어긋나므로 업체는 고정하고, 유형은 처리를 시작하기 전까지만 바꾼다.
-export default function NewWork({ work, onClose }) {
-  const { state, me, update, updateWithUndo, notify } = useStore()
-  const navigate = useNavigate()
-  const brands = visibleBrands(state, me)
-  const [form, setForm] = useState({ title: '', body: '', brandId: brands.length === 1 ? brands[0].id : '', productId: '', option: '', channel: '', type: '교환', due: today(), urgent: false, ...work })
-  const brand = state.brands.find((b) => b.id === form.brandId)
-  const set = (patch) => setForm((f) => ({ ...f, ...patch }))
-  const channels = [...new Set([form.channel, ...(brand ? brand.channels.map((c) => c.name) : CHANNELS)].filter(Boolean))]
-  const typeLocked = !!work && (work.step > 0 || work.logs.length > 0)
-  const stages = typeLocked ? work.stages : brand && stagesFor(form.type, brand.service)
+const BARE = 'resize-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0'
 
-  const submit = (e) => {
+// 새 업무 카드. 고객사와 그루핑 직원이 같은 창을 쓰고, 직원만 업체를 고른다.
+export default function NewWork({ onClose }) {
+  const { state, me, client, side, workPath, update, notify } = useStore()
+  const navigate = useNavigate()
+  const staff = side === 'staff'
+  const brands = staff ? visibleBrands(state, me) : state.brands.filter((b) => b.id === client.brandId)
+  const [form, setForm] = useState({ title: '', body: '', brandId: brands.length === 1 ? brands[0].id : '', ownerId: '', type: '기타', channel: '', productId: '', option: '', due: '', urgent: false })
+  const [busy, setBusy] = useState(false)
+  const attach = useAttach()
+  const brand = brands.find((b) => b.id === form.brandId)
+  const stages = brand ? stagesFor(form.type, brand.service) : null
+  const func = stages?.[0].dept ?? 'CX'
+  // 유형이나 업체가 바뀌어 첫 단계 부서가 달라지면 고른 담당자는 맞지 않으므로 비운다
+  const set = (patch) => setForm((f) => {
+    const next = { ...f, ...patch }
+    const b = brands.find((x) => x.id === next.brandId)
+    if (b && next.ownerId !== NOBODY && stagesFor(next.type, b.service)[0].dept !== func) next.ownerId = ''
+    return next
+  })
+  const title = form.title.trim() || titleFrom(form.body)
+
+  const submit = async (e) => {
     e.preventDefault()
-    const { title, channel, productId, option, due, urgent } = form
-    const fields = { title: title.trim(), channel, productId, option: option.trim(), due, urgent }
-    if (work) updateWithUndo('업무를 수정했습니다.', (s) => { Object.assign(s.works.find((w) => w.id === work.id), fields, typeLocked ? {} : { type: form.type, stages }) })
-    else {
+    if (busy || !brand || !title) return
+    setBusy(true)
+    try {
+      const files = await saveFiles(attach.picked)
       const id = uid('w')
-      update((s) => { s.works.push({ ...fields, body: form.body.trim(), files: [], comments: [], memos: [], result: '', wait: null, requesterId: '', id, brandId: brand.id, type: form.type, step: 0, done: false, logs: [], ask: null, override: {}, createdAt: new Date().toISOString(), stages }) })
-      notify('업무를 등록했습니다.')
-      navigate(`/work/${id}`)
+      const { ownerId, ...fields } = form
+      update((s) => {
+        s.works.push({
+          ...fields, id, title, body: form.body.trim(), requesterId: staff ? '' : client.id, override: ownerId ? { [func]: ownerId } : {},
+          files, comments: [], memos: [], logs: [], step: 0, done: false, result: '', ask: null, wait: null, createdAt: new Date().toISOString(), stages,
+        })
+      })
+      onClose()
+      navigate(workPath(id))
+      notify(staff ? '업무 카드를 만들었습니다.' : '요청을 등록했습니다. 담당자에게 알림을 보냈습니다.')
+    } catch {
+      attach.setError('등록하지 못했습니다. 쓰신 내용은 그대로 있으니 다시 시도해 주세요.')
+      setBusy(false)
     }
-    onClose()
   }
   return (
-    <Dialog title={work ? '업무 수정' : '업무 등록'} onClose={onClose}>
-      <form onSubmit={submit} className="grid gap-4">
-        {!typeLocked && <div className="grid gap-4 sm:grid-cols-2">
-          {!work && <Field label="업체"><BrandSelect brands={brands} required value={form.brandId} empty="선택" onChange={(brandId) => set({ brandId, productId: '', channel: '' })} /></Field>}
-          <Field label="유형"><Select value={form.type} onChange={(type) => set({ type })}>{TYPES.map((t) => <Option key={t}>{t}</Option>)}</Select></Field>
-        </div>}
-        <Field label="제목"><Input required value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="코트 단추 불량, 교환 요청" /></Field>
-        {!work && <Field label="요청 내용" hint="고객사도 봅니다"><Textarea rows="3" value={form.body} onChange={(e) => set({ body: e.target.value })} /></Field>}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="판매 채널"><Select value={form.channel} onChange={(channel) => set({ channel })}><Option value="">해당 없음</Option>{channels.map((c) => <Option key={c}>{c}</Option>)}</Select></Field>
-          <Field label="기한"><Input type="date" value={form.due} onChange={(e) => set({ due: e.target.value })} /></Field>
-          <Field label="상품"><Select value={form.productId} disabled={!brand?.products.length} onChange={(productId) => set({ productId })}><Option value="">해당 없음</Option>{brand?.products.map((p) => <Option key={p.id} value={p.id}>{p.name}</Option>)}</Select></Field>
-          <Field label="옵션"><Input value={form.option} onChange={(e) => set({ option: e.target.value })} placeholder="블랙 / M" /></Field>
+    <Dialog title={staff ? '새 업무 카드' : '새 요청'} wide onClose={onClose}>
+      <form className="grid gap-4" onSubmit={submit}>
+        <Textarea autoFocus rows="1" aria-label="제목" placeholder="제목" value={form.title} onChange={(e) => set({ title: e.target.value.replace(/\n/g, ' ') })}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); document.getElementById('card-body')?.focus() } }}
+          className={`${BARE} min-h-0 py-0 text-2xl leading-tight font-extrabold tracking-tight md:text-2xl`} />
+        <div className="border-y py-2">
+          {staff && brands.length > 1 && <Row label="업체"><BrandSelect brands={brands} required value={form.brandId} onChange={(brandId) => set({ brandId, ownerId: '', productId: '', channel: '' })} className="h-9 border-transparent bg-transparent px-2 shadow-none hover:bg-muted" /></Row>}
+          <CardFields card={form} brand={brand} func={func} canAssign={!!brand} onChange={set} wide />
         </div>
-        <Label className="w-fit"><Checkbox checked={form.urgent} onCheckedChange={(checked) => set({ urgent: checked === true })} />긴급</Label>
-        {!typeLocked && stages && <ol className="flex flex-wrap gap-2 text-sm text-muted-foreground" aria-label="진행 순서">{stages.map((s, i) => <li key={i} className="min-w-[78px] flex-1 border-t-4 border-foreground pt-1.5"><b className="block text-foreground">{s.label}</b><span>{state.people.find((p) => p.id === brand.owners[s.dept])?.name ?? `${s.dept} 담당자 없음`}</span></li>)}</ol>}
-        <div className="flex flex-wrap gap-2"><Button size="lg">{work ? '저장' : '등록'}</Button></div>
+        <Textarea id="card-body" aria-label="내용" placeholder="내용" value={form.body} onChange={(e) => set({ body: e.target.value })} onPaste={attach.onPasteFiles} className={`${BARE} min-h-44 py-0`} />
+        <div className="flex flex-wrap items-start justify-between gap-2 border-t pt-4"><AttachPicker attach={attach} /><Button size="lg" disabled={busy || !brand || !title}>{busy ? '올리는 중' : staff ? '카드 만들기' : '요청 등록'}</Button></div>
       </form>
     </Dialog>
   )

@@ -4,7 +4,7 @@ import { CartesianGrid, Cell, Line, LineChart, Pie, PieChart, XAxis, YAxis } fro
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
-import { Input } from '@/components/ui/input'
+import DatePicker from './DatePicker.jsx'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
@@ -65,13 +65,13 @@ export function InquiryStats({ daily }) {
                 <CalendarDays /> {range === 'custom' ? `${md(custom.from)} – ${md(custom.to)}` : '직접 설정'}
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-72">
+            <PopoverContent align="end" className="w-80">
               <p className="mb-3 text-sm font-semibold">기간 직접 설정 <span className="font-normal text-muted-foreground">최근 90일 안에서</span></p>
               <div className="grid grid-cols-2 gap-2">
                 <label className="grid gap-1 text-xs font-medium text-muted-foreground">시작
-                  <Input type="date" min={first} max={custom.to} value={custom.from} onChange={(e) => { setCustom((c) => ({ ...c, from: e.target.value })); setRange('custom') }} /></label>
+                  <DatePicker aria-label="시작" min={first} max={custom.to} value={custom.from} onChange={(from) => { setCustom((c) => ({ ...c, from })); setRange('custom') }} /></label>
                 <label className="grid gap-1 text-xs font-medium text-muted-foreground">끝
-                  <Input type="date" min={custom.from} max={last} value={custom.to} onChange={(e) => { setCustom((c) => ({ ...c, to: e.target.value })); setRange('custom') }} /></label>
+                  <DatePicker aria-label="끝" min={custom.from} max={last} value={custom.to} onChange={(to) => { setCustom((c) => ({ ...c, to })); setRange('custom') }} /></label>
               </div>
             </PopoverContent>
           </Popover>

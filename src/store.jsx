@@ -24,6 +24,7 @@ function load() {
         ...seed,
         ...saved,
         works,
+        clients: (saved.clients ?? seed.clients).map((c) => ({ ...seed.clients.find((x) => x.id === c.id), ...c })),
         viewerId: seed.viewerId, // 시연은 CX 김차올 한 사람의 화면으로만 보여 준다
         clientId: seed.clientId, // 고객사 화면은 오드베일 최서연 실장으로 보여 준다
         stats: seed.stats, // 통계는 편집하지 않는 시연용 수치라 늘 새로 만든다
