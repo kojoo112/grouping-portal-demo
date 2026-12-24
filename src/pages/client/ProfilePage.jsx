@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { funcsFor } from '../../data/flow.js'
 import { CLIENT_ROLES } from '../../domain.js'
 import { useStore } from '../../store.jsx'
+import BrandLogo from '../../ui/BrandLogo.jsx'
 import { Field } from '../../ui/parts.jsx'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,7 +19,6 @@ export default function ProfilePage() {
   const saveMine = (form) => updateWithUndo('내 정보를 저장했습니다.', (s) => { Object.assign(s.clients.find((c) => c.id === client.id), form) })
   const saveCompany = (form) => updateWithUndo('회사 정보를 저장했습니다.', (s) => { Object.assign(s.brands.find((b) => b.id === brand.id), form) })
   const facts = [
-    ['이용 서비스', brand.service],
     ...funcsFor(brand.service).map((f) => [`${f} 담당`, people.find((p) => p.id === brand.owners[f])?.name ?? '배정 중']),
   ]
   return (
@@ -34,6 +34,7 @@ export default function ProfilePage() {
           ]} />
         </section>
         <section><h2 className={H2}>회사</h2>
+          <div className="mb-5 flex items-center gap-4"><BrandLogo brand={brand} className="size-16 text-2xl" /><div><strong className="block text-lg">{brand.name}</strong><span className="text-sm text-muted-foreground">{brand.service}</span></div></div>
           <Form key={JSON.stringify(company)} value={company} onSave={saveCompany} disabled={!manager} fields={[['contact', '대표 담당자', {}], ['phone', '대표 연락처', { type: 'tel' }]]} />
           {!manager && <p className="mt-4 text-sm text-muted-foreground">회사 정보는 고객사 관리자만 고칠 수 있습니다.</p>}
         </section>

@@ -19,6 +19,7 @@ import RequestPage from './pages/client/RequestPage.jsx'
 import ProductsPage from './pages/client/ProductsPage.jsx'
 import ProfilePage from './pages/client/ProfilePage.jsx'
 import Bell from './ui/Bell.jsx'
+import BrandLogo from './ui/BrandLogo.jsx'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -89,15 +90,19 @@ function ClientHeader() {
   const { state, client, brands } = useStore()
   const asks = clientWorks(state, client).filter((w) => w.ask && !w.done).length
   const items = [['/client', '요청', <Count key="c" n={asks} label={`답변할 요청 ${asks}건`} />], ['/client/products', '판매 상품'], ['/client/stats', '처리 현황'], ['/client/me', '내 정보']]
-  return <Header items={items} tag={brands.find((b) => b.id === client.brandId)?.name} name={client.name} title={CLIENT_ROLES[client.role]} other={['/', '그루핑 화면']} />
+  return <Header items={items} brand={brands.find((b) => b.id === client.brandId)} name={client.name} title={CLIENT_ROLES[client.role]} other={['/', '그루핑 화면']} />
 }
 
-function Header({ items, tag, name, title, other }) {
+function Header({ items, tag, brand, name, title, other }) {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
   const [seen, setSeen] = useState(pathname)
   if (seen !== pathname) { setSeen(pathname); setOpen(false) } // 메뉴를 고르면 모바일 메뉴를 닫는다
   const home = items[0][0]
+  // 고객사 화면은 BI와 브랜드 이름을, 직원 화면은 부서를 이름 앞에 보여 준다
+  const who = brand
+    ? <><BrandLogo brand={brand} className="size-8 rounded-md text-sm" /><strong className="max-w-[9rem] truncate">{brand.name}</strong></>
+    : <span className="text-sm text-muted-foreground">{tag}</span>
   // 시연용: 상대방 화면을 새 창으로 열어 나란히 볼 수 있다
   const swap = <a href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}${other[0]}`} target="_blank" rel="noreferrer" className="flex w-fit items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[13px] whitespace-nowrap text-foreground/75 hover:bg-muted">{other[1]} <ExternalLink className="size-3.5" /></a>
   const desktop = ({ isActive }) => cn('flex items-center border-y-[3px] border-transparent font-semibold whitespace-nowrap text-foreground/80 hover:text-foreground', isActive && 'border-b-brand text-foreground')
@@ -111,7 +116,7 @@ function Header({ items, tag, name, title, other }) {
         <SheetContent side="left" className="w-72 gap-0">
           <SheetHeader className="border-b px-5 py-4">
             <SheetTitle><img src={logo} alt="그루핑" className="h-[22px]" /></SheetTitle>
-            <SheetDescription className="text-sm"><span className="text-muted-foreground">{tag}</span> <strong className="text-foreground">{name}</strong>{title && ` · ${title}`}</SheetDescription>
+            <SheetDescription asChild><div className="flex items-center gap-2 pt-1 text-sm text-foreground">{who}<span className="text-muted-foreground">{name}{title && ` · ${title}`}</span></div></SheetDescription>
           </SheetHeader>
           <nav aria-label="주 메뉴" className="grid gap-0.5 p-3">
             {items.map(([to, label, count]) => <NavLink key={to} to={to} end={to === home} className={mobile}>{label}{count}</NavLink>)}
@@ -123,7 +128,7 @@ function Header({ items, tag, name, title, other }) {
       <nav aria-label="주 메뉴" className="hidden gap-6 self-stretch xl:flex">
         {items.map(([to, label, count]) => <NavLink key={to} to={to} end={to === home} className={desktop}>{label}{count}</NavLink>)}
       </nav>
-      <div className="ml-auto flex items-center gap-3 whitespace-nowrap"><div className="hidden xl:block">{swap}</div><Bell /><div className="flex items-center gap-1.5"><span className="text-sm text-muted-foreground">{tag}</span><strong>{name}</strong></div></div>
+      <div className="ml-auto flex items-center gap-3 whitespace-nowrap"><div className="hidden xl:block">{swap}</div><Bell /><div className="flex min-w-0 items-center gap-2">{who}{brand ? <span className="text-sm text-muted-foreground max-sm:hidden">{name}</span> : <strong>{name}</strong>}</div></div>
     </header>
   )
 }
