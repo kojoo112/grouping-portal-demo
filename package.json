@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node -e \"require('fs').copyFileSync('dist/index.html','dist/404.html')\"",
+    "build": "vite build && node -e \"const fs=require('fs');fs.mkdirSync('dist/client',{recursive:true});for(const f of ['404.html','client/index.html'])fs.copyFileSync('dist/index.html','dist/'+f)\"",
     "lint": "oxlint",
     "preview": "vite preview"
   },
