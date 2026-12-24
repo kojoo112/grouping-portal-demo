@@ -85,7 +85,9 @@ export function Thread({ work: w, memo }) {
 }
 
 // 업체나 소비자의 답변을 받아 업무를 이어 간다. 고객사 화면에서는 업체가 직접 답한다.
-export const BOX = 'mb-[34px] grid gap-3.5 rounded-md border-2 border-foreground px-[22px] py-5'
+// 테두리 대신 옅은 바탕을 깔고 입력칸만 희게 두어 쓸 곳이 먼저 보이게 한다
+export const BOX = 'mb-[34px] grid gap-5 rounded-lg bg-muted px-4 py-5 md:px-6 md:py-6 [&_textarea]:bg-background [&_textarea]:px-3 [&_textarea]:py-2.5 [&_textarea]:leading-relaxed md:[&_textarea]:text-[15px]'
+export const BOX_TITLE = 'text-lg leading-snug font-bold tracking-tight'
 export function Answer({ work: w }) {
   const { side, viewer, updateWithUndo } = useStore()
   const [answer, setAnswer] = useState('')
@@ -100,8 +102,8 @@ export function Answer({ work: w }) {
     })
   }
   return (
-    <form className={cn(BOX, mine && 'border-brand')} onSubmit={save}>
-      <h3 className="text-base font-bold">{mine ? '답변이 필요합니다' : w.ask ? '업체 답변을 기다리고 있습니다' : '소비자 답변을 기다리고 있습니다'}</h3>
+    <form className={cn(BOX, mine && 'bg-brand-soft')} onSubmit={save}>
+      <h3 className={BOX_TITLE}>{mine ? '답변이 필요합니다' : w.ask ? '업체 답변을 기다리고 있습니다' : '소비자 답변을 기다리고 있습니다'}</h3>
       {w.ask && <p className="whitespace-pre-line">{w.ask.q}</p>}
       <Field label={mine ? '답변' : '받은 답변'}><Textarea required rows="2" value={answer} onChange={(e) => setAnswer(e.target.value)} /></Field>
       <div className="flex flex-wrap gap-2"><Button size="lg" disabled={!answer.trim()}>{mine ? '답변 보내기' : '답변 기록하고 이어가기'}</Button></div>

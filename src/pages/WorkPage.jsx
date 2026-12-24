@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { publicTextFor, resultsFor } from '../data/flow.js'
 import { assigneeOf, byDue, canAct, isBlocked, isManager, stageOf, stalledDays, statusOf, visibleWorks } from '../domain.js'
 import { useStore } from '../store.jsx'
-import { Answer, BOX, Logs, Original, Status, Thread } from '../ui/Card.jsx'
+import { Answer, BOX, BOX_TITLE, Logs, Original, Status, Thread } from '../ui/Card.jsx'
 import { CardFields, EditableTitle, Row as Prop, useCardEdit } from '../ui/CardFields.jsx'
 import Flat from '../ui/Flat.jsx'
 import { ConfirmDelete, Due, Field, MiniRelay, Option, Select } from '../ui/parts.jsx'
@@ -193,7 +193,7 @@ function Act({ work: w, who }) {
   if (question !== null) {
     return (
       <form className={BOX} onSubmit={ask}>
-        <h3 className="text-base font-bold">업체에 확인할 내용</h3>
+        <h3 className={BOX_TITLE}>업체에 확인할 내용</h3>
         <Field label="질문"><Textarea required rows="3" value={question} onChange={(e) => setQuestion(e.target.value)} /></Field>
         <div className="flex flex-wrap gap-2"><Button size="lg" disabled={!question.trim()}>답변 대기로 바꾸기</Button><Button variant="outline" size="lg" type="button" onClick={() => setQuestion(null)}>취소</Button></div>
       </form>
@@ -201,9 +201,9 @@ function Act({ work: w, who }) {
   }
   return (
     <form className={BOX} onSubmit={submit}>
-      <h3 className="text-base font-bold">{mine ? '내 차례' : who ? `${who.name} 님 차례` : '담당자 없음'}: {stage.label}</h3>
-      {!who && <p className="text-muted-foreground">처리하면 {me.name} 님이 담당자가 됩니다. 다른 사람에게 맡기려면 담당자를 골라 주세요.</p>}
-      {who && !mine && <p className="text-muted-foreground">관리자 권한으로 대신 처리할 수 있습니다. 기록에는 {me.name} 님 이름이 남습니다.</p>}
+      <h3 className={BOX_TITLE}><span className="mb-0.5 block text-sm font-semibold tracking-normal text-brand-strong">{mine ? '내 차례' : who ? `${who.name} 님 차례` : '담당자 없음'}</span>{stage.label}</h3>
+      {!who && <p className="text-foreground/75">처리하면 {me.name} 님이 담당자가 됩니다. 다른 사람에게 맡기려면 담당자를 골라 주세요.</p>}
+      {who && !mine && <p className="text-foreground/75">관리자 권한으로 대신 처리할 수 있습니다. 기록에는 {me.name} 님 이름이 남습니다.</p>}
       {!next && <Field label="처리 결과"><Select value={result} required onChange={setResult} placeholder="결과를 골라 주세요">{resultsFor(w.type).map((r) => <Option key={r}>{r}</Option>)}</Select></Field>}
       <Field label="처리 내용" hint="고객사도 봅니다"><Textarea required rows="2" value={value} onChange={(e) => setText(e.target.value)} /></Field>
       <Field label="내부 메모" hint="그루핑 직원만 봅니다"><Textarea rows="2" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="다음 담당자가 알아야 할 내용" /></Field>

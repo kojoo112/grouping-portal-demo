@@ -30,8 +30,8 @@ export function Due({ work, className }) {
 // 입력칸 하나와 이름표. hint는 이름표 옆에 작게 붙는다.
 export function Field({ label, hint, className, children }) {
   return (
-    <Label className={cn('flex-col items-stretch gap-1.5 text-sm font-semibold', className)}>
-      <span>{label}{hint && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{hint}</span>}</span>
+    <Label className={cn('flex-col items-stretch gap-1.5 text-sm leading-normal font-normal', className)}>
+      <span className="font-semibold">{label}{hint && <span className="ml-1.5 text-[13px] font-normal text-foreground/65">{hint}</span>}</span>
       {children}
     </Label>
   )
