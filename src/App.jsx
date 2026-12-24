@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Menu } from 'lucide-react'
+import { ExternalLink, Menu } from 'lucide-react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { isManager, personFunc, ROLES } from './domain.js'
+import { CLIENT_ROLES, clientWorks, isManager, personFunc, ROLES } from './domain.js'
 import { useStore } from './store.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import WorkPage from './pages/WorkPage.jsx'
@@ -12,6 +12,11 @@ import TeamPage from './pages/TeamPage.jsx'
 import NoticePage from './pages/NoticePage.jsx'
 import HandoverPage from './pages/HandoverPage.jsx'
 import VocPage from './pages/VocPage.jsx'
+import WorkTablePage from './pages/WorkTablePage.jsx'
+import StatsPage from './pages/StatsPage.jsx'
+import RequestList from './pages/client/RequestList.jsx'
+import RequestPage from './pages/client/RequestPage.jsx'
+import Bell from './ui/Bell.jsx'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -19,12 +24,27 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 const logo = `${import.meta.env.BASE_URL}logo.png`
 
 export default function App() {
-  const { me } = useStore()
+  const { me, side } = useStore()
+  if (side === 'client') {
+    return (
+      <div className="flex min-h-dvh flex-col">
+        <ClientHeader />
+        <Routes>
+          <Route path="/client" element={<RequestList />} />
+          <Route path="/client/stats" element={<StatsPage />} />
+          <Route path="/client/:id" element={<RequestPage />} />
+          <Route path="*" element={<Navigate to="/client" replace />} />
+        </Routes>
+      </div>
+    )
+  }
   return (
     <div className="flex min-h-dvh flex-col">
-      <Header />
+      <StaffHeader />
       <Routes key={me.id}>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/work/table" element={<WorkTablePage />} />
+        <Route path="/stats" element={<StatsPage />} />
         <Route path="/work/:id?" element={<WorkPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/brands" element={<BrandList />} />
@@ -44,12 +64,8 @@ function Count({ n, label }) {
   return <b className="ml-1.5 inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand-strong px-1.5 text-xs text-white" aria-label={label}>{n}</b>
 }
 
-function Header() {
+function StaffHeader() {
   const { state, me, handovers, vocs } = useStore()
-  const [open, setOpen] = useState(false)
-  const { pathname } = useLocation()
-  const [seen, setSeen] = useState(pathname)
-  if (seen !== pathname) { setSeen(pathname); setOpen(false) } // 메뉴를 고르면 모바일 메뉴를 닫는다
   const pending = handovers.filter((h) => h.toId === me.id && !h.ack).length
   const newVoc = vocs.filter((v) => v.status === '접수' && v.ownerId === me.id).length
   const items = [
@@ -58,31 +74,51 @@ function Header() {
     ['/notices', '공지사항'],
     ['/handover', '인수인계', <Count key="c" n={pending} label={`확인할 인수인계 ${pending}건`} />],
     ['/voc', 'VOC', <Count key="c" n={newVoc} label={`새로 배정된 VOC ${newVoc}건`} />],
+    ['/stats', '통계'],
   ]
   const tag = me.role === 'staff' ? personFunc(state, me) || '직원' : ROLES[me.role]
+  return <Header items={items} tag={tag} name={me.name} other={['/client', '고객사 화면']} />
+}
+
+function ClientHeader() {
+  const { state, client, brands } = useStore()
+  const asks = clientWorks(state, client).filter((w) => w.ask && !w.done).length
+  const items = [['/client', '요청', <Count key="c" n={asks} label={`답변할 요청 ${asks}건`} />], ['/client/stats', '처리 현황']]
+  return <Header items={items} tag={brands.find((b) => b.id === client.brandId)?.name} name={client.name} title={CLIENT_ROLES[client.role]} other={['/', '그루핑 화면']} />
+}
+
+function Header({ items, tag, name, title, other }) {
+  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  const [seen, setSeen] = useState(pathname)
+  if (seen !== pathname) { setSeen(pathname); setOpen(false) } // 메뉴를 고르면 모바일 메뉴를 닫는다
+  const home = items[0][0]
+  // 시연용: 상대방 화면을 새 창으로 열어 나란히 볼 수 있다
+  const swap = <a href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}${other[0]}`} target="_blank" rel="noreferrer" className="flex w-fit items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[13px] whitespace-nowrap text-foreground/75 hover:bg-muted">{other[1]} <ExternalLink className="size-3.5" /></a>
   const desktop = ({ isActive }) => cn('flex items-center border-y-[3px] border-transparent font-semibold whitespace-nowrap text-foreground/80 hover:text-foreground', isActive && 'border-b-brand text-foreground')
   const mobile = ({ isActive }) => cn('flex items-center rounded-md px-3 py-2.5 font-semibold text-foreground/80 hover:bg-muted', isActive && 'bg-brand-soft text-brand-strong')
   return (
     <header className="sticky top-0 z-40 flex h-16 items-center gap-6 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:gap-10 md:px-7">
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
-          <Button variant="ghost" size="icon" className="-ml-2 md:hidden" aria-label="메뉴 열기"><Menu className="size-5" /></Button>
+          <Button variant="ghost" size="icon" className="-ml-2 xl:hidden" aria-label="메뉴 열기"><Menu className="size-5" /></Button>
         </SheetTrigger>
         <SheetContent side="left" className="w-72 gap-0">
           <SheetHeader className="border-b px-5 py-4">
             <SheetTitle><img src={logo} alt="그루핑" className="h-[22px]" /></SheetTitle>
-            <SheetDescription className="text-sm"><span className="text-muted-foreground">{tag}</span> <strong className="text-foreground">{me.name}</strong></SheetDescription>
+            <SheetDescription className="text-sm"><span className="text-muted-foreground">{tag}</span> <strong className="text-foreground">{name}</strong>{title && ` · ${title}`}</SheetDescription>
           </SheetHeader>
           <nav aria-label="주 메뉴" className="grid gap-0.5 p-3">
-            {items.map(([to, label, count]) => <NavLink key={to} to={to} end={to === '/'} className={mobile}>{label}{count}</NavLink>)}
+            {items.map(([to, label, count]) => <NavLink key={to} to={to} end={to === home} className={mobile}>{label}{count}</NavLink>)}
           </nav>
+          <div className="px-6 py-2">{swap}</div>
         </SheetContent>
       </Sheet>
-      <Link to="/" className="flex flex-none"><img src={logo} alt="그루핑" className="h-[25px]" /></Link>
-      <nav aria-label="주 메뉴" className="hidden gap-6 self-stretch md:flex">
-        {items.map(([to, label, count]) => <NavLink key={to} to={to} end={to === '/'} className={desktop}>{label}{count}</NavLink>)}
+      <Link to={home} className="flex flex-none"><img src={logo} alt="그루핑" className="h-[25px]" /></Link>
+      <nav aria-label="주 메뉴" className="hidden gap-6 self-stretch xl:flex">
+        {items.map(([to, label, count]) => <NavLink key={to} to={to} end={to === home} className={desktop}>{label}{count}</NavLink>)}
       </nav>
-      <div className="ml-auto flex items-center gap-1.5 whitespace-nowrap"><span className="text-sm text-muted-foreground">{tag}</span><strong>{me.name}</strong></div>
+      <div className="ml-auto flex items-center gap-3 whitespace-nowrap"><div className="hidden xl:block">{swap}</div><Bell /><div className="flex items-center gap-1.5"><span className="text-sm text-muted-foreground">{tag}</span><strong>{name}</strong></div></div>
     </header>
   )
 }

@@ -79,19 +79,37 @@ export function makeSeed() {
     },
   ].map((b) => ({ ...b, templates: templates() }))
   const byId = Object.fromEntries(brands.map((b) => [b.id, b]))
-  const work = (w) => ({ urgent: false, productId: '', option: '', done: false, ask: null, override: {}, step: 0, logs: [], createdAt: at(0, '09:00'), ...w, stages: stagesFor(w.type, byId[w.brandId].service) })
+  const work = (w) => ({ urgent: false, productId: '', option: '', done: false, ask: null, override: {}, step: 0, logs: [], wait: null, result: '', requesterId: '', body: '', files: [], comments: [], memos: [], createdAt: at(0, '09:00'), ...w, stages: stagesFor(w.type, byId[w.brandId].service) })
   const log = (when, name, dept, stage, text, memo = '') => ({ at: when, who: name, dept, stage, text, memo })
 
+  const say = (id, when, side, byId, who, text) => ({ id, at: when, side, byId, who, text, files: [] })
+  const clients = [
+    { id: 'c1', brandId: 'b1', name: '최서연', title: '실장', role: 'manager' },
+    { id: 'c2', brandId: 'b1', name: '한소미', title: '대리', role: 'member' },
+    { id: 'c3', brandId: 'b2', name: '윤지호', title: '대표', role: 'manager' },
+    { id: 'c4', brandId: 'b3', name: '한도윤', title: '팀장', role: 'manager' },
+    { id: 'c5', brandId: 'b4', name: '배준영', title: '과장', role: 'manager' },
+    { id: 'c6', brandId: 'b5', name: '송하은', title: '대리', role: 'manager' },
+    { id: 'c7', brandId: 'b6', name: '임채원', title: '대표', role: 'manager' },
+  ]
+
   const works = [
-    work({ id: 'w1', brandId: 'b1', channel: '무신사', type: '교환', title: '하프 카 코트 단추 불량, 교환 요청', productId: 'p1', option: '페이디드 블랙 / 2', due: day(0), step: 2, createdAt: at(-2, '10:05'), logs: [
+    work({ id: 'w15', brandId: 'b1', channel: '29CM', type: '품절', title: '하프 카 코트 오트 품절, 색상 변경 또는 환불 확인', productId: 'p1', option: '오트 / 1', due: day(0), createdAt: at(0, '08:55'), requesterId: 'c1',
+      body: '29CM 주문 건 고객님께 안내 부탁드려요.\n주문하신 하프 카 코트 오트 1 사이즈가 품절이라, 페이디드 블랙으로 변경 가능하신지 아니면 취소·환불을 원하시는지 여쭤봐 주세요.\n오늘 중으로 부탁드립니다.' }),
+    work({ id: 'w16', brandId: 'b1', channel: '무신사', type: '배송', title: '나일론 토트백 배송지 변경 확인', productId: 'p2', option: '블랙', due: day(1), createdAt: at(-1, '16:20'), requesterId: 'c2', wait: { at: at(-1, '17:05') },
+      body: '무신사 주문 고객님이 배송지를 바꾸고 싶다고 하셨는데 새 주소가 빠져 있어요. 확인 부탁드립니다.',
+      logs: [log(at(-1, '17:05'), '김차올', 'CX', '소비자 답변 대기', '고객님께 새 배송지를 여쭤보고 답변을 기다리고 있습니다.')],
+      comments: [say('m1', at(-1, '17:06'), 'staff', 's1', '김차올', '고객님께 문자로 여쭤봤습니다. 답변이 오면 바로 반영하겠습니다.'), say('m2', at(-1, '17:20'), 'client', 'c2', '한소미', '감사합니다. 출고 전이면 됩니다!')],
+      memos: [{ id: 'mm1', at: at(-1, '17:08'), byId: 's1', who: '김차올', text: '오전에 전화 한 번 더 드리기. 문자 확인이 늦는 고객.' }] }),
+    work({ id: 'w1', brandId: 'b1', channel: '무신사', type: '교환', title: '하프 카 코트 단추 불량, 교환 요청', productId: 'p1', option: '페이디드 블랙 / 2', due: day(0), step: 2, createdAt: at(-2, '10:05'), requesterId: 'c1', body: '무신사 고객님이 단추가 떨어진 채로 받으셨대요. 교환 진행 부탁드립니다.\n주말에 입으신다고 해서 조금 서둘러 주시면 좋겠습니다.', comments: [say('m3', at(-1, '15:50'), 'staff', 's1', '김차올', '회수한 상품이 센터에 도착했습니다. 상태 확인 후 바로 교환품을 보내겠습니다.')], logs: [
       log(at(-2, '10:12'), '김차올', 'CX', '접수', '두 번째 단추가 떨어진 상태로 받으셨다고 합니다. 사진을 확인하고 교환으로 접수했습니다.', '고객이 주말 전 수령을 원함. 진행 상황 먼저 알려드리기로 함.'),
       log(at(-1, '15:40'), '박지훈', '물류', '회수', '회수한 상품이 양주 1 센터에 도착했습니다.', '포장 훼손 없음. 검품대 2번에 전달.')] }),
     work({ id: 'w2', brandId: 'b1', channel: '29CM', type: '입고', title: '울 크루넥 니트 재입고 120장', productId: 'p3', option: '차콜, 아이보리', urgent: true, due: day(0), step: 1, logs: [
       log(at(0, '08:50'), '박지훈', '물류', '입고 확인', '120장이 도착했습니다. 수량이 맞습니다.', '29CM 기획전 물량. 검품 먼저 부탁드립니다.')] }),
-    work({ id: 'w3', brandId: 'b1', channel: 'W컨셉', type: '교환', title: '와이드 턱 팬츠 사이즈 교환, 재고 없음', productId: 'p4', option: '그레이 / 2 → 3', due: day(1), ask: { q: '그레이 3 사이즈 재고가 없습니다. 재입고까지 기다릴지, 환불로 안내할지 알려 주세요.' } }),
+    work({ id: 'w3', brandId: 'b1', channel: 'W컨셉', type: '교환', title: '와이드 턱 팬츠 사이즈 교환, 재고 없음', productId: 'p4', option: '그레이 / 2 → 3', due: day(1), createdAt: at(-1, '11:10'), requesterId: 'c1', body: '그레이 2 사이즈를 3으로 교환하고 싶다는 고객님입니다.', ask: { q: '그레이 3 사이즈 재고가 없습니다. 재입고까지 기다릴지, 환불로 안내할지 알려 주세요.' } }),
     work({ id: 'w4', brandId: 'b2', channel: '에이블리', type: '품절', title: '세이지 색상 품절 안내 문구 변경', productId: 'p5', option: '세이지', due: day(1), step: 1, logs: [log(at(0, '09:20'), '김차올', 'CX', '접수', '변경할 문구를 확인했습니다. 오늘 중 반영하겠습니다.')] }),
     work({ id: 'w5', brandId: 'b3', channel: '쿠팡', type: '배송', title: '송장은 나왔는데 이틀째 이동이 없어요', productId: 'p7', option: '카키', due: day(-1), createdAt: at(-2, '14:10') }),
-    work({ id: 'w6', brandId: 'b1', channel: '스마트스토어', type: '반품', title: '나일론 토트백 단순 변심 반품', productId: 'p2', option: '블랙', due: day(2), step: 1, logs: [log(at(0, '09:05'), '김차올', 'CX', '접수', '반품 배송비 3,500원을 안내하고 접수했습니다.')] }),
+    work({ id: 'w6', brandId: 'b1', channel: '스마트스토어', type: '반품', title: '나일론 토트백 단순 변심 반품', productId: 'p2', option: '블랙', due: day(2), step: 1, requesterId: 'c2', body: '스마트스토어 단순 변심 반품입니다. 접수 부탁드려요.', logs: [log(at(0, '09:05'), '김차올', 'CX', '접수', '반품 배송비 3,500원을 안내하고 접수했습니다.')] }),
     work({ id: 'w8', brandId: 'b1', channel: '스마트스토어', type: '교환', title: '울 니트 보풀, 새 상품으로 교환', productId: 'p3', option: '아이보리 / S', due: day(0), step: 4, createdAt: at(-4, '13:00'), logs: [
       log(at(-4, '13:15'), '김차올', 'CX', '접수', '사진으로 보풀을 확인하고 교환으로 접수했습니다.', '배송비는 저희 부담으로 안내함.'),
       log(at(-3, '16:10'), '박지훈', '물류', '회수', '회수한 상품이 양주 1 센터에 도착했습니다.'),
@@ -103,7 +121,7 @@ export function makeSeed() {
     work({ id: 'w12', brandId: 'b5', channel: '카카오 선물하기', type: '기타', title: '받는 분이 주소를 잘못 입력, 변경 요청', due: day(0), createdAt: at(0, '08:40') }),
     work({ id: 'w13', brandId: 'b5', channel: '쿠팡', type: '품절', title: '립밤 세트 품절 표시 요청', due: day(2), step: 1, createdAt: at(-3, '16:00'), logs: [log(at(-3, '16:20'), '서동현', 'CX', '접수', '품절 수량을 확인했습니다.')] }),
     work({ id: 'w14', brandId: 'b6', channel: '텐바이텐', type: '입고', title: '머그 세트 보관 입고 40박스', due: day(2) }),
-    work({ id: 'w7', brandId: 'b1', channel: '카페24', type: '배송', title: '선물용 코트, 금요일까지 도착 가능한지', productId: 'p1', option: '오트 / 1', due: day(-2), step: 2, done: true, createdAt: at(-3, '10:55'), logs: [
+    work({ id: 'w7', brandId: 'b1', channel: '카페24', type: '배송', title: '선물용 코트, 금요일까지 도착 가능한지', productId: 'p1', option: '오트 / 1', due: day(-2), step: 2, done: true, result: '배송 확인', createdAt: at(-3, '10:55'), requesterId: 'c1', body: '선물용이라 금요일까지 꼭 도착해야 한다고 하세요. 가능한지 확인 부탁드립니다.', logs: [
       log(at(-3, '11:02'), '김차올', 'CX', '접수', '도착 가능 여부를 물류팀에 확인하고 있습니다.'), log(at(-3, '11:20'), '박지훈', '물류', '출고 확인', '오늘 마감 전에 출고했습니다.'), log(at(-3, '11:34'), '김차올', 'CX', '고객 안내', '다음 날 도착 예정이라고 안내했습니다.')] }),
   ]
   // 일정은 업체 구분 없이 모두가 함께 보는 공유 캘린더다.
@@ -147,7 +165,26 @@ export function makeSeed() {
     const k = (d.getDay() % 6 === 0 ? 0.5 : 1) * (1 + 0.15 * Math.sin(i / 8))
     return { date: toISO(d), 배송: Math.round((72 + rnd() * 26) * k), 교환: Math.round((46 + rnd() * 18) * k), 반품: Math.round((24 + rnd() * 14) * k) }
   })
-  const stats = { daily }
+  // 처리 통계용 지난 업무 (가상 수치): 업체, 유형, 완료한 날, 걸린 시간
+  const mix = { b1: ['교환', '반품', '배송', '입고', '품절', '교환'], b2: ['교환', '품절', '기타', '반품'], b3: ['배송', '입고'], b4: ['반품', '입고', '교환', '배송'], b5: ['기타', '품절', '배송'], b6: ['입고'] }
+  const base = { 교환: 52, 반품: 44, 배송: 9, 입고: 20, 품절: 5, 기타: 7 }
+  const pickBrand = ['b1', 'b1', 'b1', 'b2', 'b2', 'b3', 'b4', 'b4', 'b5', 'b6']
+  const past = Array.from({ length: 420 }, () => {
+    const brandId = pickBrand[Math.floor(rnd() * pickBrand.length)]
+    const type = mix[brandId][Math.floor(rnd() * mix[brandId].length)]
+    return { brandId, type, doneOn: day(-Math.floor(rnd() * 90)), hours: Math.round(base[type] * (0.6 + rnd() * 0.8) * 10) / 10 }
+  })
+  const stats = { daily, past }
 
-  return { viewerId: 's1', depts, people, brands, works, events, notices, handovers, vocs, stats }
+  const nk = (id, to, workId, title, text, push, when, read = false) => ({ id, to, workId, title, text, push, at: when, read })
+  const title = (id) => works.find((w) => w.id === id).title
+  const notis = [
+    nk('k1', 's1', 'w15', title('w15'), '새 요청이 등록됐습니다.', true, at(0, '08:55')),
+    nk('k2', 's1', 'w16', title('w16'), '한소미: 감사합니다. 출고 전이면 됩니다!', true, at(-1, '17:20')),
+    nk('k3', 'c1', 'w3', title('w3'), '확인이 필요합니다. 그레이 3 사이즈 재고가 없습니다.', true, at(-1, '11:40')),
+    nk('k4', 'c1', 'w1', title('w1'), '김차올: 회수한 상품이 센터에 도착했습니다.', true, at(-1, '15:50')),
+    nk('k5', 'c1', 'w1', title('w1'), '진행: 상태 확인 · 담당자: 이수민', false, at(-1, '15:40'), true),
+  ]
+
+  return { viewerId: 's1', depts, people, brands, works, events, notices, handovers, vocs, stats, clients, notis, clientId: 'c1' }
 }

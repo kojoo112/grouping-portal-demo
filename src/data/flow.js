@@ -47,3 +47,14 @@ export const CHANNELS = [
 
 // 이 서비스를 맡으면 담당자가 필요한 부서
 export const funcsFor = (service) => FUNCS.filter((f) => (f === 'CX' ? hasCx(service) : hasLogistics(service)))
+
+// 업무를 완료할 때 고르는 처리 결과
+const RESULTS = {
+  교환: ['교환 완료', '색상·옵션 변경', '취소·환불', '교환 철회'],
+  반품: ['환불 완료', '교환으로 변경', '반품 철회', '반품 불가'],
+  배송: ['배송 확인', '재발송', '취소·환불'],
+  입고: ['정상 입고', '수량 차이 있음', '불량 있음'],
+  품절: ['안내 반영', '색상·옵션 변경', '취소·환불', '재입고 대기'],
+  기타: ['처리 완료', '취소·환불', '처리 불가'],
+}
+export const resultsFor = (type) => RESULTS[type] ?? RESULTS.기타

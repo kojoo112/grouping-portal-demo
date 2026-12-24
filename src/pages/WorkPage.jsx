@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { publicTextFor } from '../data/flow.js'
-import { assigneeOf, byDue, canAct, isBlocked, isManager, stageOf, stalledDays, visibleWorks } from '../domain.js'
+import { publicTextFor, resultsFor } from '../data/flow.js'
+import { assigneeOf, byDue, canAct, isBlocked, isManager, stageOf, stalledDays, statusOf, visibleWorks } from '../domain.js'
 import { useStore } from '../store.jsx'
-import { timeLabel } from '../ui/format.js'
+import { Answer, BOX, Logs, Original, Status, Thread } from '../ui/Card.jsx'
 import Flat from '../ui/Flat.jsx'
 import { ConfirmDelete, Due, Field, MiniRelay, Option, Reassign, Select } from '../ui/parts.jsx'
 import NewWork from './NewWork.jsx'
@@ -34,7 +34,7 @@ export default function WorkPage() {
   const channels = [...new Set(visible.map((w) => w.channel).filter(Boolean))].toSorted()
   const list = groups[tab]
     .filter((w) => !channel || w.channel === channel)
-    .filter((w) => [w.title, w.channel, w.type, brandOf(w).name, assigneeOf(state, w)?.name].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+    .filter((w) => [w.title, w.body, w.channel, w.type, brandOf(w).name, assigneeOf(state, w)?.name].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
     .toSorted(byDue)
   // 넓은 화면에서는 첫 업무를 바로 펼쳐 둔다
   const work = id ? visible.find((w) => w.id === id) : window.innerWidth > 820 ? list[0] : undefined
@@ -44,7 +44,7 @@ export default function WorkPage() {
   return (
     <main className="min-w-0 flex-1 md:grid md:grid-cols-[372px_minmax(0,1fr)]">
       <section className={cn('pt-[26px] pb-10 md:border-r', id && 'hidden md:block')} aria-label="업무 목록">
-        <div className="flex items-center justify-between px-4 md:pr-5 md:pl-7"><h1 className="text-2xl font-extrabold tracking-tight">업무</h1><Button size="lg" onClick={() => setAdding(true)}>업무 등록</Button></div>
+        <div className="flex items-center gap-2 px-4 md:pr-5 md:pl-7"><h1 className="mr-auto text-2xl font-extrabold tracking-tight">업무</h1><Button asChild variant="outline" size="lg"><Link to="/work/table">표로 보기</Link></Button><Button size="lg" onClick={() => setAdding(true)}>업무 등록</Button></div>
         <Tabs value={tab} onValueChange={setTab} className="px-4 pt-3.5 pb-3 md:px-7">
           <TabsList variant="line" aria-label="목록 구분" className="gap-4">
             {tabs.map(([key, label]) => <TabsTrigger key={key} value={key} className="flex-none px-0 text-[15px]">{label} <b className="text-brand-strong">{groups[key].length}</b></TabsTrigger>)}
@@ -70,14 +70,16 @@ function Row({ work: w, brand, active }) {
     <li><Link to={`/work/${w.id}`} className="block border-t px-4 pt-3.5 pb-[15px] no-underline hover:bg-muted/60 focus-visible:-outline-offset-2 aria-[current=true]:bg-muted md:pr-5 md:pl-7" aria-current={active ? 'true' : undefined}>
       <span className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground"><span><b className="text-foreground">{w.channel || '채널 없음'}</b> {brand.name}</span><Due work={w} /></span>
       <strong className="mt-[3px] mb-[7px] block leading-[1.4] font-semibold">{w.urgent && !w.done && <em className="mr-1.5 font-extrabold text-brand-strong not-italic">긴급</em>}{w.title}</strong>
-      <span className="flex items-center gap-2.5 text-[13px] text-muted-foreground"><MiniRelay work={w} />{w.done ? '완료' : <>{who?.name ?? <b className="font-bold text-brand-strong">담당자 없음</b>} · {w.ask ? '업체 답변 대기' : stageOf(w).label}</>}</span>
+      <span className="flex items-center gap-2.5 text-[13px] text-muted-foreground"><MiniRelay work={w} />{w.done ? '완료' : <>{who?.name ?? <b className="font-bold text-brand-strong">담당자 없음</b>} · {w.ask || w.wait ? statusOf(w) : stageOf(w).label}</>}</span>
     </Link></li>
   )
 }
 
 function Detail({ work: w, brand }) {
-  const { state, me, updateWithUndo } = useStore()
+  const { state, me, updateWithUndo, notis, readNotis } = useStore()
   const navigate = useNavigate()
+  const unread = notis.some((n) => n.to === me.id && n.workId === w.id && !n.read)
+  useEffect(() => { if (unread) readNotis(w.id) }, [unread, w.id, readNotis])
   const [editing, setEditing] = useState(false)
   const [asking, setAsking] = useState(false)
   const product = brand.products.find((p) => p.id === w.productId)
@@ -90,7 +92,7 @@ function Detail({ work: w, brand }) {
     <section className="min-w-0 max-w-[1120px] px-4 pt-[18px] pb-[60px] md:px-7 md:pt-[30px] md:pb-[70px] xl:px-11" aria-label="업무 상세">
       <Link to="/work" className="mb-4 inline-block text-muted-foreground md:hidden">목록으로</Link>
       <header>
-        <p className="flex flex-wrap items-center gap-3.5 text-muted-foreground"><b className="font-bold text-foreground">{w.channel || '채널 없음'}</b><Link to={`/brands/${brand.id}`}>{brand.name}</Link><span>{w.type}</span>
+        <p className="flex flex-wrap items-center gap-3.5 text-muted-foreground"><Status work={w} /><b className="font-bold text-foreground">{w.channel || '채널 없음'}</b><Link to={`/brands/${brand.id}`}>{brand.name}</Link><span>{w.type}</span>
           {(manager || act) && !w.done && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => setEditing(true)}>내용 수정</Button>}</p>
         <h2 className="mt-1.5 text-[23px] font-extrabold tracking-tight text-balance md:text-[28px]">{w.title}</h2>
       </header>
@@ -109,18 +111,14 @@ function Detail({ work: w, brand }) {
       </ol>
       <div className="grid items-start gap-[34px] xl:grid-cols-[minmax(0,1fr)_232px] xl:gap-12">
         <div>
-          {!w.done && (act ? (w.ask ? <Answer work={w} /> : <Act work={w} who={who} />) : (
+          {w.done && w.result && <p className="mb-[34px] rounded-md bg-muted px-[22px] py-4">처리 결과 <b className="ml-2">{w.result}</b></p>}
+          <Original work={w} />
+          {!w.done && (act ? (w.ask || w.wait ? <Answer work={w} /> : <Act work={w} who={who} />) : (
             <div className="mb-[34px] grid gap-1.5 rounded-md bg-muted px-[22px] py-5"><h3 className="text-base font-bold">{who ? `${who.name} 님이 처리할 차례입니다` : '담당자가 정해지지 않았습니다'}</h3>
-              <p className="text-foreground/75">{w.ask ? `업체 답변을 기다리고 있습니다. ${w.ask.q}` : who ? `‘${stageOf(w).label}’ 단계${stuck >= 2 ? `가 ${stuck}일째 멈춰 있습니다.` : '를 진행하고 있습니다.'}` : '관리자가 담당자를 지정하면 업무가 이어집니다.'}</p></div>
+              <p className="text-foreground/75">{w.ask ? `업체 답변을 기다리고 있습니다. ${w.ask.q}` : w.wait ? '소비자 답변을 기다리고 있습니다.' : who ? `‘${stageOf(w).label}’ 단계${stuck >= 2 ? `가 ${stuck}일째 멈춰 있습니다.` : '를 진행하고 있습니다.'}` : '관리자가 담당자를 지정하면 업무가 이어집니다.'}</p></div>
           ))}
-          <h3 className="text-base font-bold">진행 기록</h3>
-          <ol className="mt-1.5">
-            {w.logs.toReversed().map((l, i) => (
-              <li key={i} className="border-b py-4"><p className="mb-[3px] flex gap-2.5 text-sm text-muted-foreground"><b className="text-foreground">{l.dept} {l.stage}</b><span>{l.who}</span><time className="ml-auto" dateTime={l.at}>{timeLabel(l.at)}</time></p>
-                <p className="whitespace-pre-line">{l.text}</p>{l.memo && <p className="mt-2 rounded bg-brand-soft px-3 py-[9px] text-sm"><b className="mr-2">내부 메모</b>{l.memo}</p>}</li>
-            ))}
-          </ol>
-          {!w.logs.length && <p className="py-5 text-muted-foreground">아직 처리된 단계가 없습니다.</p>}
+          <Conversation work={w} />
+          <Logs work={w} showMemo />
         </div>
         <aside className="max-w-[420px] xl:max-w-none">
           {product && <figure><div className="w-[150px] xl:w-full"><Flat product={product} /></div><figcaption className="mt-2.5"><strong className="block">{product.name}</strong><span className="block text-sm text-muted-foreground">{w.option || product.options}</span></figcaption></figure>}
@@ -128,6 +126,7 @@ function Detail({ work: w, brand }) {
           <dl className="mt-5 text-sm [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&>div]:py-1 [&_dt]:text-muted-foreground">
             <div><dt>기한</dt><dd><Due work={w} /></dd></div>
             <div><dt>업체 담당</dt><dd>{brand.contact}</dd></div>
+            {w.requesterId && <div><dt>요청한 사람</dt><dd>{state.clients.find((c) => c.id === w.requesterId)?.name}</dd></div>}
             {!w.done && !manager && <div><dt>지금 담당</dt><dd>{who?.name ?? '없음'}</dd></div>}
           </dl>
           {manager && !w.done && <Field label="지금 단계 담당자" className="mt-3.5"><Reassign work={w} /></Field>}
@@ -140,8 +139,21 @@ function Detail({ work: w, brand }) {
   )
 }
 
-// 지금 처리할 단계를 감싸는 테두리 상자
-const BOX = 'mb-[34px] grid gap-3.5 rounded-md border-2 border-foreground px-[22px] py-5'
+// 고객사와 나누는 댓글과 직원끼리 보는 메모는 탭과 버튼 이름을 나눠 잘못 보내지 않게 한다
+function Conversation({ work: w }) {
+  const [tab, setTab] = useState('comments')
+  return (
+    <section className="mb-[34px]">
+      <Tabs value={tab} onValueChange={setTab} className="mb-4">
+        <TabsList variant="line" aria-label="대화 구분" className="gap-4">
+          <TabsTrigger value="comments" className="flex-none px-0 text-base font-bold">고객사 댓글 <b className="text-brand-strong">{w.comments.length}</b></TabsTrigger>
+          <TabsTrigger value="memos" className="flex-none px-0 text-base font-bold">내부 메모 <b className="text-brand-strong">{w.memos.length}</b></TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <Thread key={tab} work={w} memo={tab === 'memos'} />
+    </section>
+  )
+}
 
 function Act({ work: w, who }) {
   const { state, me, updateWithUndo } = useStore()
@@ -151,6 +163,7 @@ function Act({ work: w, who }) {
   const [text, setText] = useState(null)
   const [memo, setMemo] = useState('')
   const [question, setQuestion] = useState(null)
+  const [result, setResult] = useState('')
   const value = text ?? publicTextFor(stage)
   const mine = who?.id === me.id
   const nextWho = next && assigneeOf(state, { ...w, step: w.step + 1 })
@@ -162,7 +175,7 @@ function Act({ work: w, who }) {
       const t = s.works.find((x) => x.id === w.id)
       t.logs.push({ at: new Date().toISOString(), who: me.name, dept: stage.dept, stage: stage.label, text: value.trim(), memo: memo.trim() })
       if (next) t.step += 1
-      else t.done = true
+      else Object.assign(t, { done: true, result })
     })
     navigate(`/work/${w.id}`) // 넘긴 뒤에도 같은 업무에 머물러 진행선이 이어지는 것을 보여 준다
     setText(null)
@@ -172,6 +185,13 @@ function Act({ work: w, who }) {
     e.preventDefault()
     updateWithUndo('업체 답변 대기로 바꿨습니다.', (s) => { s.works.find((x) => x.id === w.id).ask = { q: question.trim() } })
   }
+  const waitConsumer = () => updateWithUndo('소비자 답변 대기로 바꿨습니다.', (s) => {
+    const t = s.works.find((x) => x.id === w.id)
+    const at = new Date().toISOString()
+    t.wait = { at }
+    t.logs.push({ at, who: me.name, dept: stage.dept, stage: '소비자 답변 대기', text: '소비자에게 안내하고 답변을 기다리고 있습니다.', memo: memo.trim() })
+    setMemo('')
+  })
   if (question !== null) {
     return (
       <form className={BOX} onSubmit={ask}>
@@ -185,29 +205,10 @@ function Act({ work: w, who }) {
     <form className={BOX} onSubmit={submit}>
       <h3 className="text-base font-bold">{mine ? '내 차례' : who ? `${who.name} 님 차례` : '담당자 없음'}: {stage.label}</h3>
       {!mine && <p className="text-muted-foreground">관리자 권한으로 대신 처리할 수 있습니다. 기록에는 {me.name} 님 이름이 남습니다.</p>}
-      <Field label="처리 내용"><Textarea required rows="2" value={value} onChange={(e) => setText(e.target.value)} /></Field>
+      {!next && <Field label="처리 결과"><Select value={result} required onChange={setResult} placeholder="결과를 골라 주세요">{resultsFor(w.type).map((r) => <Option key={r}>{r}</Option>)}</Select></Field>}
+      <Field label="처리 내용" hint="고객사도 봅니다"><Textarea required rows="2" value={value} onChange={(e) => setText(e.target.value)} /></Field>
       <Field label="내부 메모" hint="그루핑 직원만 봅니다"><Textarea rows="2" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="다음 담당자가 알아야 할 내용" /></Field>
-      <div className="flex flex-wrap gap-2"><Button size="lg" disabled={!value.trim()}>{next ? target : '업무 완료'}</Button><Button variant="outline" size="lg" type="button" onClick={() => setQuestion('')}>업체에 확인 필요</Button></div>
-    </form>
-  )
-}
-
-function Answer({ work: w }) {
-  const { me, updateWithUndo } = useStore()
-  const [answer, setAnswer] = useState('')
-  const save = (e) => {
-    e.preventDefault()
-    updateWithUndo('업체 답변을 기록했습니다.', (s) => {
-      const t = s.works.find((x) => x.id === w.id)
-      t.logs.push({ at: new Date().toISOString(), who: me.name, dept: '업체', stage: '답변', text: `${w.ask.q}\n→ ${answer.trim()}`, memo: '' })
-      t.ask = null
-    })
-  }
-  return (
-    <form className={BOX} onSubmit={save}>
-      <h3 className="text-base font-bold">업체 답변을 기다리고 있습니다</h3><p>{w.ask.q}</p>
-      <Field label="받은 답변"><Textarea required rows="2" value={answer} onChange={(e) => setAnswer(e.target.value)} /></Field>
-      <div className="flex flex-wrap gap-2"><Button size="lg" disabled={!answer.trim()}>답변 기록하고 이어가기</Button></div>
+      <div className="flex flex-wrap gap-2"><Button size="lg" disabled={!value.trim() || (!next && !result)}>{next ? target : '업무 완료'}</Button><Button variant="outline" size="lg" type="button" onClick={() => setQuestion('')}>업체에 확인 필요</Button>{stage.dept === 'CX' && <Button variant="outline" size="lg" type="button" onClick={waitConsumer}>소비자 답변 대기</Button>}</div>
     </form>
   )
 }

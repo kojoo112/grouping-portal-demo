@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { assigneeOf, byDue, isDueToday, isLate, isManager, openWorksOf, stageOf, today, visibleNotices, visibleWorks } from '../domain.js'
+import { assigneeOf, byDue, isDueToday, isLate, isManager, openWorksOf, stageOf, statusOf, today, visibleNotices, visibleWorks } from '../domain.js'
 import { useStore } from '../store.jsx'
 import Calendar from '../ui/Calendar.jsx'
 import { Due, MiniRelay } from '../ui/parts.jsx'
@@ -84,7 +84,7 @@ function WorkRows({ works, showOwner }) {
       {works.map((w) => (
         <WorkRow key={w.id} work={w} title={<>{w.urgent && <em className="mr-1.5 font-extrabold text-brand-strong not-italic">긴급</em>}{w.title}</>}
           brand={state.brands.find((b) => b.id === w.brandId).name}
-          stage={showOwner ? assigneeOf(state, w)?.name ?? <b className="font-bold text-brand-strong">담당자 없음</b> : w.ask ? '업체 답변 대기' : stageOf(w).label} />
+          stage={showOwner ? assigneeOf(state, w)?.name ?? <b className="font-bold text-brand-strong">담당자 없음</b> : w.ask || w.wait ? statusOf(w) : stageOf(w).label} />
       ))}
     </ul>
   )
